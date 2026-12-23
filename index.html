@@ -361,7 +361,7 @@
 
     // Inicialização unificada: OneSignal + PWA Service Worker
     function initOneSignal() {
-      const temAppId = ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== '60c831bf-826b-4bf2-8384-a86df253dfd2';
+      const temAppId = Boolean(ONESIGNAL_APP_ID && !ONESIGNAL_APP_ID.includes('COLE_'));
       if (!temAppId) {
         // Sem OneSignal ainda: registra só o SW para permitir instalar como PWA
         if ('serviceWorker' in navigator) {
@@ -393,12 +393,12 @@
     function atualizarBannerPush(OneSignal) {
       const banner = document.getElementById('pushBanner');
       if (!banner) return;
-      const permitido = OneSignal && OneSignal.Notifications && OneSignal.Notifications.permission;
+      const permitido = Boolean(OneSignal && OneSignal.Notifications && OneSignal.Notifications.permission && OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
       banner.style.display = permitido ? 'none' : 'flex';
     }
 
     function ativarNotificacoes() {
-      if (!ONESIGNAL_APP_ID || ONESIGNAL_APP_ID === '60c831bf-826b-4bf2-8384-a86df253dfd2') {
+      if (!ONESIGNAL_APP_ID || ONESIGNAL_APP_ID.includes('COLE_')) {
         return showMsg('appMsg', 'Configure o ONESIGNAL_APP_ID no index.html primeiro.', 'err');
       }
       const btn = document.getElementById('btnAtivarPush');
@@ -426,7 +426,7 @@
     }
 
     function vincularUsuarioOneSignal(email) {
-      if (!email || !oneSignalReady) return;
+      if (!email) return;
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       window.OneSignalDeferred.push(async function(OneSignal) {
         try { await OneSignal.login(email); } catch (e) {}
@@ -466,7 +466,7 @@
     }
 
     async function chamarAPI(acao, payload = {}) {
-      if (!API_URL || API_URL === 'https://script.google.com/macros/s/AKfycbzLLogcNgfrkrjK6zaECTI3oECsD0fJOFbFWS0n7isGhVdaT6Y0vT6tkVwhxf-PJD0/exec') {
+      if (!API_URL || API_URL.includes('COLE_')) {
         return { ok: false, erro: 'Configure a API_URL no arquivo index.html antes de usar.' };
       }
       try {
