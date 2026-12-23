@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Edmais Pães • Controle de Validade</title>
+
+  <!-- PWA / App nativo na tela inicial -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#008C27" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Edmais Pães" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+
+  <!-- OneSignal Web Push SDK v16 -->
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+
+  <style>
+    :root {
+      --verde: #008C27;
+      --verde-escuro: #006B1E;
+      --verde-claro: #ECF8EF;
+      --laranja: #F06400;
+      --laranja-claro: #FFF3E8;
+      --vermelho: #D93025;
+      --vermelho-claro: #FCE8E6;
+      --amarelo: #B06000;
+      --amarelo-claro: #FEF7E0;
+      --cinza-bg: #F4F6F5;
+      --borda: #E0E6E2;
+      --texto: #1E2923;
+      --texto-suave: #5F6B64;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100dvh; width: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--cinza-bg); color: var(--texto); overflow: hidden;
+    }
+
+    #loginView {
+      height: 100dvh; width: 100%; display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: linear-gradient(145deg, var(--verde-escuro), var(--verde) 60%, var(--laranja));
+    }
+    .login-card {
+      background: #fff; width: 100%; max-width: 390px; border-radius: 18px;
+      padding: 28px 24px; box-shadow: 0 16px 40px rgba(0,0,0,0.22); text-align: center;
+    }
+    .login-logo { max-width: 220px; max-height: 74px; object-fit: contain; margin-bottom: 8px; }
+    .login-sub { font-size: 13px; color: var(--texto-suave); margin: 0 0 20px; }
+
+    #appView { display: none; flex-direction: column; height: 100dvh; width: 100%; }
+    header {
+      flex-shrink: 0; background: #fff; border-bottom: 3px solid var(--verde);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .head-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .head-logo { height: 34px; object-fit: contain; }
+    .head-user { font-size: 13px; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .head-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn-mini {
+      border: 1px solid var(--borda); background: #fff; border-radius: 8px; padding: 6px 10px;
+      font-size: 13px; font-weight: 600; cursor: pointer; color: var(--verde-escuro);
+    }
+    .btn-mini.instalar { background: var(--verde-claro); border-color: #B7E4C4; color: var(--verde-escuro); display: none; }
+    .btn-mini.sair { color: var(--vermelho); border-color: #F5C2C0; }
+
+    main {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 14px; width: 100%; max-width: 720px; margin: 0 auto;
+    }
+
+    nav {
+      flex-shrink: 0; background: #fff; border-top: 1px solid var(--borda);
+      display: flex; justify-content: space-around; padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      flex: 1; border: none; background: transparent; padding: 10px 4px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 600; color: var(--texto-suave); border-top: 3px solid transparent;
+    }
+    .nav-btn.active { color: var(--verde); border-top-color: var(--laranja); }
+    .nav-ico { font-size: 18px; line-height: 1; }
+
+    .card {
+      background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid var(--borda);
+    }
+    .card h3 { margin: 0 0 12px; font-size: 16px; color: var(--texto); }
+
+    .push-banner {
+      background: linear-gradient(135deg, var(--verde-escuro), var(--verde));
+      color: #fff; border-radius: 14px; padding: 14px 16px; margin-bottom: 12px;
+      display: none; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .push-banner-txt { font-size: 13px; line-height: 1.35; }
+    .push-banner-txt b { display: block; font-size: 14px; margin-bottom: 2px; }
+    .push-banner button {
+      flex-shrink: 0; background: var(--laranja); color: #fff; border: none;
+      border-radius: 10px; padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi {
+      background: #fff; border-radius: 12px; padding: 12px; border: 1px solid var(--borda);
+      border-left: 4px solid var(--verde);
+    }
+    .kpi.venc { border-left-color: var(--vermelho); }
+    .kpi.crit { border-left-color: var(--laranja); }
+    .kpi.aten { border-left-color: var(--amarelo); }
+    .kpi-val { font-size: 24px; font-weight: 800; line-height: 1.1; }
+    .kpi-lbl { font-size: 11px; font-weight: 700; color: var(--texto-suave); margin-top: 4px; text-transform: uppercase; }
+
+    label { display: block; font-size: 13px; font-weight: 700; margin: 10px 0 4px; text-align: left; color: var(--texto); }
+    input, select, textarea {
+      width: 100%; padding: 11px 12px; font-size: 16px;
+      border: 1.5px solid var(--borda); border-radius: 10px; background: #fff; color: var(--texto);
+      outline: none; transition: border-color .15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--verde); }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 460px) { .row-2 { grid-template-columns: 1fr; } }
+
+    .btn {
+      width: 100%; padding: 13px; border: none; border-radius: 10px; font-size: 15px; font-weight: 700;
+      cursor: pointer; color: #fff; background: var(--verde); margin-top: 12px;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-laranja { background: var(--laranja); }
+    .btn-sec { background: #E9EFEA; color: var(--texto); }
+
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .b-venc { background: var(--vermelho-claro); color: var(--vermelho); }
+    .b-crit { background: var(--laranja-claro); color: var(--laranja); }
+    .b-aten { background: var(--amarelo-claro); color: var(--amarelo); }
+    .b-ok   { background: var(--verde-claro); color: var(--verde-escuro); }
+
+    .lote-item {
+      background: #fff; border: 1px solid var(--borda); border-radius: 12px;
+      padding: 13px; margin-bottom: 10px;
+    }
+    .lote-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .lote-title { font-weight: 700; font-size: 15px; }
+    .lote-meta { font-size: 13px; color: var(--texto-suave); margin: 5px 0 8px; line-height: 1.4; }
+    .lote-btn {
+      padding: 8px 12px; border: none; border-radius: 8px; background: var(--laranja);
+      color: #fff; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    .msg {
+      padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      margin-bottom: 12px; display: none; text-align: left;
+    }
+    .msg.ok  { display: block; background: var(--verde-claro); color: var(--verde-escuro); border: 1px solid #B7E4C4; }
+    .msg.err { display: block; background: var(--vermelho-claro); color: var(--vermelho); border: 1px solid #F5C2C0; }
+
+    .check-row { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+    .check-row label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; cursor: pointer; }
+    .check-row input { width: auto; }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .empty { text-align: center; padding: 28px 14px; color: var(--texto-suave); font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- TELA DE LOGIN -->
+  <section id="loginView">
+    <div class="login-card">
+      <img class="login-logo" src="/logo.png" alt="Supermercado Edmais" />
+      <p class="login-sub">Controle de Validade de Pães • Acesso via Gmail</p>
+      <div id="loginMsg" class="msg"></div>
+
+      <div id="stepEmail">
+        <label for="inpEmail">Seu Gmail autorizado</label>
+        <input id="inpEmail" type="email" placeholder="seuemail@gmail.com" autocomplete="email" />
+        <button id="btnPedirCod" class="btn" onclick="pedirCodigo()">Receber código no Gmail</button>
+      </div>
+
+      <div id="stepCodigo" style="display:none;">
+        <label for="inpCodigo">Código de 6 dígitos enviado ao Gmail</label>
+        <input id="inpCodigo" type="tel" maxlength="6" placeholder="000000" inputmode="numeric" />
+        <button id="btnEntrar" class="btn" onclick="confirmarCodigo()">Entrar</button>
+        <button class="btn btn-sec" onclick="voltarEmail()">Trocar Gmail</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TELA PRINCIPAL -->
+  <section id="appView">
+    <header>
+      <div class="head-left">
+        <img class="head-logo" src="/logo.png" alt="Supermercado Edmais" />
+        <span id="headUser" class="head-user"></span>
+      </div>
+      <div class="head-actions">
+        <button id="btnInstalar" class="btn-mini instalar" onclick="instalarPWA()">📲 Instalar</button>
+        <button class="btn-mini" onclick="atualizarTudo()" title="Atualizar">↻</button>
+        <button class="btn-mini sair" onclick="fazerLogout()">Sair</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="appMsg" class="msg"></div>
+
+      <!-- BANNER PARA ATIVAR NOTIFICAÇÃO NATIVA -->
+      <div id="pushBanner" class="push-banner">
+        <div class="push-banner-txt">
+          <b>🔔 Ative as notificações de validade</b>
+          Receba alertas automáticos direto na tela do celular.
+        </div>
+        <button id="btnAtivarPush" onclick="ativarNotificacoes()">Ativar</button>
+      </div>
+
+      <!-- ABA 1: ALERTAS -->
+      <div id="tabAlertas" class="tab-pane active">
+        <div class="kpi-grid">
+          <div class="kpi venc"><div id="kVenc" class="kpi-val">0</div><div class="kpi-lbl">Vencidos</div></div>
+          <div class="kpi crit"><div id="kCrit" class="kpi-val">0</div><div class="kpi-lbl">Crítico (≤ 3d)</div></div>
+          <div class="kpi aten"><div id="kAten" class="kpi-val">0</div><div class="kpi-lbl">Atenção (4–7d)</div></div>
+          <div class="kpi"><div id="kUnid" class="kpi-val">0</div><div class="kpi-lbl">Unid. em estoque</div></div>
+        </div>
+        <div id="listaAlertas"></div>
+      </div>
+
+      <!-- ABA 2: CADASTRAR LOTE -->
+      <div id="tabLote" class="tab-pane">
+        <div class="card">
+          <h3>📦 Cadastrar Novo Lote</h3>
+          <label for="lProd">Produto *</label>
+          <select id="lProd" onchange="aoEscolherProduto()"></select>
+
+          <div class="row-2">
+            <div>
+              <label for="lVal">Data de Validade *</label>
+              <input id="lVal" type="date" />
+            </div>
+            <div>
+              <label for="lQtd">Quantidade Recebida *</label>
+              <input id="lQtd" type="number" min="1" inputmode="numeric" placeholder="Ex: 20" />
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label for="lBarras">Código de Barras</label>
+              <input id="lBarras" type="text" inputmode="numeric" placeholder="Opcional" />
+            </div>
+            <div>
+              <label for="lPromo">Data de Promoção</label>
+              <input id="lPromo" type="date" />
+            </div>
+          </div>
+
+          <label for="lObs">Observações</label>
+          <input id="lObs" type="text" placeholder="Opcional" />
+
+          <button id="btnSalvarLote" class="btn" onclick="enviarLote()">Salvar Lote</button>
+        </div>
+      </div>
+
+      <!-- ABA 3: REGISTRAR BAIXA -->
+      <div id="tabBaixa" class="tab-pane">
+        <div class="card">
+          <h3>📉 Registrar Venda ou Baixa</h3>
+          <label for="bLote">Lote em estoque *</label>
+          <select id="bLote"></select>
+
+          <div class="row-2">
+            <div>
+              <label for="bTipo">Tipo *</label>
+              <select id="bTipo">
+                <option value="Venda">Venda</option>
+                <option value="Promoção">Promoção</option>
+                <option value="Perda / Avaria">Perda / Avaria</option>
+                <option value="Vencido">Vencido</option>
+              </select>
+            </div>
+            <div>
+              <label for="bQtd">Quantidade *</label>
+              <input id="bQtd" type="number" min="1" inputmode="numeric" placeholder="Ex: 5" />
+            </div>
+          </div>
+
+          <label for="bObs">Observação</label>
+          <input id="bObs" type="text" placeholder="Opcional" />
+
+          <button id="btnSalvarBaixa" class="btn btn-laranja" onclick="enviarBaixa()">Registrar Baixa</button>
+        </div>
+      </div>
+
+      <!-- ABA 4: ESTOQUE -->
+      <div id="tabEstoque" class="tab-pane">
+        <input id="buscaEstoque" type="search" placeholder="🔍 Buscar produto ou lote..." oninput="renderEstoque()" style="margin-bottom:12px;" />
+        <div id="listaEstoque"></div>
+      </div>
+
+      <!-- ABA 5: EQUIPE (ADMIN) -->
+      <div id="tabEquipe" class="tab-pane">
+        <div id="bannerPushStatus" class="msg ok" style="display:none;"></div>
+        <div class="card">
+          <h3>👤 Cadastrar / Editar Acesso da Equipe</h3>
+          <div class="row-2">
+            <div>
+              <label for="uNome">Nome *</label>
+              <input id="uNome" type="text" placeholder="Ex: Ive Vilar" />
+            </div>
+            <div>
+              <label for="uPerfil">Perfil</label>
+              <select id="uPerfil">
+                <option value="Operador">Operador</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+          </div>
+          <label for="uEmail">Gmail autorizado *</label>
+          <input id="uEmail" type="email" placeholder="pessoa@gmail.com" />
+
+          <div class="check-row">
+            <label><input id="uAlertas" type="checkbox" checked /> Receber notificações (7 e 3 dias)</label>
+            <label><input id="uAtivo" type="checkbox" checked /> Acesso ativo</label>
+          </div>
+
+          <div class="row-2">
+            <button id="btnSalvarUser" class="btn" onclick="enviarUsuario()">Salvar Acesso</button>
+            <button id="btnTestarPush" class="btn btn-laranja" onclick="dispararTestePush()">🔔 Testar Notificação</button>
+          </div>
+        </div>
+        <div id="listaUsuarios"></div>
+      </div>
+    </main>
+
+    <nav>
+      <button class="nav-btn active" data-tab="tabAlertas" onclick="abrirAba('tabAlertas', this)"><span class="nav-ico">⚠️</span>Alertas</button>
+      <button class="nav-btn" data-tab="tabLote" onclick="abrirAba('tabLote', this)"><span class="nav-ico">➕</span>Lote</button>
+      <button class="nav-btn" data-tab="tabBaixa" onclick="abrirAba('tabBaixa', this)"><span class="nav-ico">📉</span>Baixa</button>
+      <button class="nav-btn" data-tab="tabEstoque" onclick="abrirAba('tabEstoque', this)"><span class="nav-ico">📦</span>Estoque</button>
+      <button id="navEquipe" class="nav-btn" data-tab="tabEquipe" onclick="abrirAba('tabEquipe', this)" style="display:none;"><span class="nav-ico">⚙️</span>Equipe</button>
+    </nav>
+  </section>
+
+  <script>
+    // ============================================================
+    // 1. COLE AQUI A URL DO SEU APPS SCRIPT (termina com /exec)
+    // 2. COLE AQUI O SEU ONESIGNAL APP ID (ex: "a1b2c3d4-...")
+    // ============================================================
+    const API_URL          = 'https://script.google.com/macros/s/AKfycbzl7ViTauEEVX5ofDTq84Ix451MalPQUeUfr_OTUSFcSp40bFTRMLBzRtO6nf6Y8flM/exec';
+    const ONESIGNAL_APP_ID = '60c831bf-826b-4bf2-8384-a86df253dfd2';
+
+    const STORE_KEY = 'edmais_validade_token';
+    let STATE = { token: '', usuario: null, dados: null };
+    let deferredInstall = null;
+    let oneSignalReady = false;
+
+    // Inicialização unificada: OneSignal + PWA Service Worker
+    function initOneSignal() {
+      const temAppId = ONESIGNAL_APP_ID && ONESIGNAL_APP_ID !== '60c831bf-826b-4bf2-8384-a86df253dfd2';
+      if (!temAppId) {
+        // Sem OneSignal ainda: registra só o SW para permitir instalar como PWA
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('/OneSignalSDKWorker.js').catch(() => {});
+        }
+        return;
+      }
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          await OneSignal.init({
+            appId: ONESIGNAL_APP_ID,
+            serviceWorkerPath: 'OneSignalSDKWorker.js',
+            serviceWorkerParam: { scope: '/' },
+            allowLocalhostAsSecureOrigin: true
+          });
+          oneSignalReady = true;
+          atualizarBannerPush(OneSignal);
+          if (STATE.usuario && STATE.usuario.email) {
+            try { await OneSignal.login(STATE.usuario.email); } catch (e) {}
+          }
+          OneSignal.Notifications.addEventListener('permissionChange', () => atualizarBannerPush(OneSignal));
+        } catch (e) {
+          console.warn('OneSignal init:', e);
+        }
+      });
+    }
+
+    function atualizarBannerPush(OneSignal) {
+      const banner = document.getElementById('pushBanner');
+      if (!banner) return;
+      const permitido = OneSignal && OneSignal.Notifications && OneSignal.Notifications.permission;
+      banner.style.display = permitido ? 'none' : 'flex';
+    }
+
+    function ativarNotificacoes() {
+      if (!ONESIGNAL_APP_ID || ONESIGNAL_APP_ID === '60c831bf-826b-4bf2-8384-a86df253dfd2') {
+        return showMsg('appMsg', 'Configure o ONESIGNAL_APP_ID no index.html primeiro.', 'err');
+      }
+      const btn = document.getElementById('btnAtivarPush');
+      btn.disabled = true; btn.textContent = 'Ativando...';
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          await OneSignal.Notifications.requestPermission();
+          await OneSignal.User.PushSubscription.optIn();
+          if (STATE.usuario && STATE.usuario.email) {
+            await OneSignal.login(STATE.usuario.email);
+          }
+          atualizarBannerPush(OneSignal);
+          if (OneSignal.Notifications.permission) {
+            showMsg('appMsg', '🔔 Notificações ativadas neste celular com sucesso!', 'ok');
+          } else {
+            showMsg('appMsg', 'Permissão bloqueada no navegador. Libere notificações nas configurações do site.', 'err');
+          }
+        } catch (e) {
+          showMsg('appMsg', 'Não foi possível ativar notificações: ' + e.message, 'err');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Ativar';
+        }
+      });
+    }
+
+    function vincularUsuarioOneSignal(email) {
+      if (!email || !oneSignalReady) return;
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        try { await OneSignal.login(email); } catch (e) {}
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstall = e;
+      const b = document.getElementById('btnInstalar');
+      if (b) b.style.display = 'inline-block';
+    });
+
+    async function instalarPWA() {
+      if (!deferredInstall) return;
+      deferredInstall.prompt();
+      await deferredInstall.userChoice;
+      deferredInstall = null;
+      document.getElementById('btnInstalar').style.display = 'none';
+    }
+
+    function safeGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function safeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+    function showMsg(elId, texto, tipo) {
+      const el = document.getElementById(elId);
+      el.className = 'msg ' + (tipo || 'ok');
+      el.textContent = texto;
+      el.style.display = 'block';
+      if (tipo === 'ok') setTimeout(() => { if (el.textContent === texto) el.style.display = 'none'; }, 5500);
+    }
+
+    function hideMsg(elId) {
+      const el = document.getElementById(elId);
+      if (el) el.style.display = 'none';
+    }
+
+    async function chamarAPI(acao, payload = {}) {
+      if (!API_URL || API_URL === 'https://script.google.com/macros/s/AKfycbzLLogcNgfrkrjK6zaECTI3oECsD0fJOFbFWS0n7isGhVdaT6Y0vT6tkVwhxf-PJD0/exec') {
+        return { ok: false, erro: 'Configure a API_URL no arquivo index.html antes de usar.' };
+      }
+      try {
+        const resp = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ acao, ...payload }),
+          redirect: 'follow'
+        });
+        const text = await resp.text();
+        return JSON.parse(text);
+      } catch (err) {
+        return { ok: false, erro: 'Falha de conexão com a planilha: ' + err.message };
+      }
+    }
+
+    window.onload = function() {
+      initOneSignal();
+      const tk = safeGet(STORE_KEY);
+      if (tk) {
+        STATE.token = tk;
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('appView').style.display = 'flex';
+        atualizarTudo();
+      }
+    };
+
+    async function pedirCodigo() {
+      const email = document.getElementById('inpEmail').value.trim();
+      if (!email) return showMsg('loginMsg', 'Digite seu Gmail.', 'err');
+      const btn = document.getElementById('btnPedirCod');
+      btn.disabled = true; btn.textContent = 'Enviando...';
+      hideMsg('loginMsg');
+      const res = await chamarAPI('solicitarCodigo', { email });
+      btn.disabled = false; btn.textContent = 'Receber código no Gmail';
+      if (!res.ok) return showMsg('loginMsg', res.erro, 'err');
+      showMsg('loginMsg', res.mensagem, 'ok');
+      document.getElementById('stepEmail').style.display = 'none';
+      document.getElementById('stepCodigo').style.display = 'block';
+      document.getElementById('inpCodigo').focus();
+    }
+
+    function voltarEmail() {
+      document.getElementById('stepCodigo').style.display = 'none';
+      document.getElementById('stepEmail').style.display = 'block';
+      hideMsg('loginMsg');
+    }
+
+    async function confirmarCodigo() {
+      const email = document.getElementById('inpEmail').value.trim();
+      const codigo = document.getElementById('inpCodigo').value.trim();
+      if (!codigo) return showMsg('loginMsg', 'Digite o código de 6 dígitos.', 'err');
+      const btn = document.getElementById('btnEntrar');
+      btn.disabled = true; btn.textContent = 'Validando...';
+      const res = await chamarAPI('verificarCodigo', { email, codigo });
+      btn.disabled = false; btn.textContent = 'Entrar';
+      if (!res.ok) return showMsg('loginMsg', res.erro, 'err');
+      STATE.token = res.token;
+      STATE.usuario = res.usuario;
+      STATE.dados = res.dados;
+      safeSet(STORE_KEY, res.token);
+      entrarNoApp();
+    }
+
+    function entrarNoApp() {
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('appView').style.display = 'flex';
+      if (STATE.usuario && STATE.usuario.email) vincularUsuarioOneSignal(STATE.usuario.email);
+      renderTudo();
+    }
+
+    function fazerLogout() {
+      const tk = STATE.token;
+      safeDel(STORE_KEY);
+      STATE = { token: '', usuario: null, dados: null };
+      document.getElementById('appView').style.display = 'none';
+      document.getElementById('loginView').style.display = 'flex';
+      voltarEmail();
+      if (tk) chamarAPI('encerrarSessao', { token: tk });
+    }
+
+    async function atualizarTudo() {
+      showMsg('appMsg', 'Atualizando dados da planilha...', 'ok');
+      const res = await chamarAPI('carregarDados', { token: STATE.token });
+      hideMsg('appMsg');
+      if (!res.ok) {
+        if (res.sessaoInvalida) { fazerLogout(); showMsg('loginMsg', res.erro, 'err'); return; }
+        return showMsg('appMsg', res.erro, 'err');
+      }
+      STATE.usuario = res.usuario;
+      STATE.dados = res.dados;
+      if (STATE.usuario && STATE.usuario.email) vincularUsuarioOneSignal(STATE.usuario.email);
+      renderTudo();
+    }
+
+    function abrirAba(id, btnEl) {
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if (btnEl) btnEl.classList.add('active');
+      else {
+        const b = document.querySelector(`.nav-btn[data-tab="${id}"]`);
+        if (b) b.classList.add('active');
+      }
+      document.querySelector('main').scrollTop = 0;
+    }
+
+    function renderTudo() {
+      if (!STATE.dados) return;
+      const u = STATE.usuario || {};
+      const d = STATE.dados;
+      document.getElementById('headUser').textContent = u.nome || u.email || '';
+      document.getElementById('navEquipe').style.display = u.perfil === 'Admin' ? 'flex' : 'none';
+
+      document.getElementById('kVenc').textContent = d.kpis.vencidos;
+      document.getElementById('kCrit').textContent = d.kpis.criticos;
+      document.getElementById('kAten').textContent = d.kpis.atencao;
+      document.getElementById('kUnid').textContent = d.kpis.unidades;
+
+      const urgentes = d.lotes.filter(l => l.dias !== null && l.dias <= 7);
+      const boxAl = document.getElementById('listaAlertas');
+      boxAl.innerHTML = urgentes.length
+        ? urgentes.map(cardLoteHTML).join('')
+        : '<div class="empty">✅ Nenhum lote vencido ou próximo do vencimento (7 dias)!</div>';
+
+      const selP = document.getElementById('lProd');
+      const atualP = selP.value;
+      selP.innerHTML = '<option value="">Selecione o produto...</option>' +
+        d.produtos.map(p => `<option value="${esc(p.nome)}">${esc(p.nome)} (${esc(p.categoria)})</option>`).join('');
+      if (atualP) selP.value = atualP;
+
+      const selB = document.getElementById('bLote');
+      const atualB = selB.value;
+      selB.innerHTML = '<option value="">Selecione o lote...</option>' +
+        d.lotes.map(l => `<option value="${esc(l.id)}">${esc(l.id)} • ${esc(l.produto)} (Saldo: ${l.saldo} • Val: ${l.validade})</option>`).join('');
+      if (atualB) selB.value = atualB;
+
+      renderEstoque();
+
+      if (u.perfil === 'Admin') {
+        const bp = document.getElementById('bannerPushStatus');
+        if (d.pushAtivo) {
+          bp.className = 'msg ok';
+          bp.textContent = '🔔 Notificações nativas ativas (OneSignal) — alertas diários e teste liberados!';
+        } else {
+          bp.className = 'msg err';
+          bp.textContent = '⚠️ Cole o ONESIGNAL_APP_ID e ONESIGNAL_REST_KEY no Código.gs para ativar notificações nativas.';
+        }
+        bp.style.display = 'block';
+
+        const boxU = document.getElementById('listaUsuarios');
+        boxU.innerHTML = d.usuarios.map(usr => `
+          <div class="lote-item">
+            <div class="lote-top">
+              <div class="lote-title">${esc(usr.nome)}</div>
+              <span class="badge ${usr.ativo ? 'b-ok' : 'b-venc'}">${esc(usr.perfil)} • ${usr.ativo ? 'Ativo' : 'Inativo'}</span>
+            </div>
+            <div class="lote-meta">
+              Gmail: <b>${esc(usr.email)}</b><br/>
+              Notificações: <b>${usr.receberAlertas ? 'Sim' : 'Não'}</b>
+            </div>
+            <button class="btn-mini" onclick='editarUsuario(${JSON.stringify(usr)})'>Editar</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function cardLoteHTML(l) {
+      let bClass = 'b-ok', bTxt = `NO PRAZO (${l.dias}d)`;
+      if (l.dias < 0)      { bClass = 'b-venc'; bTxt = `VENCIDO (${Math.abs(l.dias)}d)`; }
+      else if (l.dias === 0){ bClass = 'b-crit'; bTxt = 'VENCE HOJE'; }
+      else if (l.dias <= 3){ bClass = 'b-crit'; bTxt = `CRÍTICO (${l.dias}d)`; }
+      else if (l.dias <= 7){ bClass = 'b-aten'; bTxt = `ATENÇÃO (${l.dias}d)`; }
+
+      return `
+        <div class="lote-item">
+          <div class="lote-top">
+            <div class="lote-title">${esc(l.id)} • ${esc(l.produto)}</div>
+            <span class="badge ${bClass}">${bTxt}</span>
+          </div>
+          <div class="lote-meta">
+            Validade: <b>${l.validade}</b> | Recebido: ${l.recebida} | Baixas: ${l.baixada} | Saldo: <b>${l.saldo} un.</b>
+          </div>
+          <button class="lote-btn" onclick="irParaBaixa('${esc(l.id)}')">Registrar venda / baixa</button>
+        </div>
+      `;
+    }
+
+    function renderEstoque() {
+      if (!STATE.dados) return;
+      const q = (document.getElementById('buscaEstoque').value || '').toLowerCase().trim();
+      const lista = STATE.dados.lotes.filter(l =>
+        !q || l.produto.toLowerCase().includes(q) || l.id.toLowerCase().includes(q) || l.codBarras.includes(q)
+      );
+      document.getElementById('listaEstoque').innerHTML = lista.length
+        ? lista.map(cardLoteHTML).join('')
+        : '<div class="empty">Nenhum lote encontrado.</div>';
+    }
+
+    function aoEscolherProduto() {
+      const nome = document.getElementById('lProd').value;
+      const p = (STATE.dados?.produtos || []).find(x => x.nome === nome);
+      if (p && p.codBarras) document.getElementById('lBarras').value = p.codBarras;
+    }
+
+    function irParaBaixa(idLote) {
+      document.getElementById('bLote').value = idLote;
+      abrirAba('tabBaixa');
+    }
+
+    async function enviarLote() {
+      const form = {
+        produto: document.getElementById('lProd').value,
+        dataValidade: document.getElementById('lVal').value,
+        quantidade: document.getElementById('lQtd').value,
+        codBarras: document.getElementById('lBarras').value,
+        dataPromocao: document.getElementById('lPromo').value,
+        obs: document.getElementById('lObs').value
+      };
+      const btn = document.getElementById('btnSalvarLote');
+      btn.disabled = true; btn.textContent = 'Salvando...';
+      const res = await chamarAPI('cadastrarLote', { token: STATE.token, form });
+      btn.disabled = false; btn.textContent = 'Salvar Lote';
+      if (!res.ok) return showMsg('appMsg', res.erro, 'err');
+      STATE.dados = res.dados;
+      renderTudo();
+      document.getElementById('lQtd').value = '';
+      document.getElementById('lBarras').value = '';
+      document.getElementById('lPromo').value = '';
+      document.getElementById('lObs').value = '';
+      showMsg('appMsg', res.mensagem, 'ok');
+      abrirAba('tabAlertas');
+    }
+
+    async function enviarBaixa() {
+      const idLote = document.getElementById('bLote').value;
+      const lote = (STATE.dados?.lotes || []).find(l => l.id === idLote);
+      const form = {
+        idLote: idLote,
+        produto: lote ? lote.produto : '',
+        tipo: document.getElementById('bTipo').value,
+        quantidade: document.getElementById('bQtd').value,
+        obs: document.getElementById('bObs').value
+      };
+      const btn = document.getElementById('btnSalvarBaixa');
+      btn.disabled = true; btn.textContent = 'Registrando...';
+      const res = await chamarAPI('registrarBaixa', { token: STATE.token, form });
+      btn.disabled = false; btn.textContent = 'Registrar Baixa';
+      if (!res.ok) return showMsg('appMsg', res.erro, 'err');
+      STATE.dados = res.dados;
+      renderTudo();
+      document.getElementById('bQtd').value = '';
+      document.getElementById('bObs').value = '';
+      showMsg('appMsg', res.mensagem, 'ok');
+      abrirAba('tabAlertas');
+    }
+
+    function editarUsuario(usr) {
+      document.getElementById('uNome').value = usr.nome || '';
+      document.getElementById('uEmail').value = usr.email || '';
+      document.getElementById('uPerfil').value = usr.perfil || 'Operador';
+      document.getElementById('uAlertas').checked = !!usr.receberAlertas;
+      document.getElementById('uAtivo').checked = !!usr.ativo;
+      document.querySelector('main').scrollTop = 0;
+    }
+
+    async function enviarUsuario() {
+      const form = {
+        nome: document.getElementById('uNome').value,
+        email: document.getElementById('uEmail').value,
+        perfil: document.getElementById('uPerfil').value,
+        receberAlertas: document.getElementById('uAlertas').checked,
+        ativo: document.getElementById('uAtivo').checked
+      };
+      const btn = document.getElementById('btnSalvarUser');
+      btn.disabled = true; btn.textContent = 'Salvando...';
+      const res = await chamarAPI('salvarUsuario', { token: STATE.token, form });
+      btn.disabled = false; btn.textContent = 'Salvar Acesso';
+      if (!res.ok) return showMsg('appMsg', res.erro, 'err');
+      STATE.dados = res.dados;
+      renderTudo();
+      showMsg('appMsg', res.mensagem, 'ok');
+    }
+
+    async function dispararTestePush() {
+      const emailAlvo = document.getElementById('uEmail').value.trim() || (STATE.usuario && STATE.usuario.email) || '';
+      const btn = document.getElementById('btnTestarPush');
+      btn.disabled = true; btn.textContent = 'Enviando...';
+      const res = await chamarAPI('testarNotificacao', { token: STATE.token, email: emailAlvo });
+      btn.disabled = false; btn.textContent = '🔔 Testar Notificação';
+      showMsg('appMsg', res.ok ? res.mensagem : res.erro, res.ok ? 'ok' : 'err');
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+  </script>
+</body>
+</html>
